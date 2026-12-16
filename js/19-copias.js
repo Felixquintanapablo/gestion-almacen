@@ -207,11 +207,22 @@ async function restaurarCopiaDatos(datos, claves){
   return res;
 }
 async function _restaurarDesdeArchivo(file, msg){
-  let contenido;
-  try{
-    msg('⏳ Leyendo el archivo…');
-    contenido = JSON.parse(await file.text());
-  }catch(e){ msg('⚠️ El archivo no es un JSON válido.'); return; }
+  let contenido, texto;
+  const ficha = '📄 ' + esc(file.name || 'archivo') + ' · ' + (file.size/1048576).toFixed(1) + ' MB';
+  msg(ficha + '<br>⏳ Leyendo el archivo…');
+  if(!file.size){
+    msg(ficha + '<br>⚠️ El archivo está <b>vacío</b> (0 bytes). Suele pasar cuando la tablet no ha terminado de descargarlo (Drive, correo, WhatsApp). Descárgalo entero a la tablet y elígelo desde <b>Descargas</b>.');
+    return;
+  }
+  try{ texto = await file.text(); }
+  catch(e){
+    // Algunas tablets no dejan leer archivos de Drive/nube directamente: se prueba con el lector clásico.
+    try{ texto = await new Promise((ok, ko)=>{ const r = new FileReader(); r.onload = ()=> ok(r.result); r.onerror = ()=> ko(r.error); r.readAsText(file); }); }
+    catch(e2){ msg(ficha + '<br>⚠️ No se puede leer el archivo (' + esc((e2 && e2.message) || e2) + '). Si lo elegiste desde Drive o el correo, descárgalo antes a la tablet y elígelo desde <b>Descargas</b>.'); return; }
+  }
+  try{ contenido = JSON.parse(texto); }
+  catch(e){ msg(ficha + '<br>⚠️ El archivo no es un JSON válido o está <b>cortado</b> (' + esc((e && e.message) || e).slice(0,120) + '). Vuelve a copiarlo a la tablet entero.'); return; }
+  texto = null;
   if(!contenido || contenido.app !== 'gestion_almacen' || !contenido.datos){ msg('⚠️ Este archivo no es una copia completa de la app ("Descargar copia completa").'); return; }
   const datos = contenido.datos;
   const filas = [];
@@ -313,7 +324,7 @@ function openCopiasModal(){
     }catch(e){ if(e.name !== 'AbortError') msg('⚠️ ' + esc(e.message || e)); }
   });
   document.getElementById('cp-restaurar').addEventListener('click', ()=> document.getElementById('cp-restaurar-file').click());
-  document.getElementById('cp-restaurar-file').addEventListener('change', e=>{ const f = e.target.files[0]; if(f) _restaurarDesdeArchivo(f, msg); });
+  document.getElementById('cp-restaurar-file').addEventListener('change', e=>{ const f = e.target.files[0]; if(f) _restaurarDesdeArchivo(f, msg); else msg('⚠️ No se ha elegido ningún archivo.'); });
   document.getElementById('cp-descargar').addEventListener('click', async ()=>{
     msg('⏳ Preparando…'); await descargarCopiaCompleta(); msg('✅ Copia descargada.');
   });
