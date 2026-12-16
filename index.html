@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALMACEN ADQA</title>
+<link rel="icon" type="image/png" href="logo-adqa-icono.png">
+<link rel="manifest" href="manifest.json">
+<link rel="shortcut icon" href="almacen.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ============ LOGIN / ALTA DE USUARIO ============ -->
+<div id="login-screen">
+  <div class="login-card" id="login-card"></div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo"><div class="logo-badge"><img src="logo-adqa-icono.png" alt="ADQA"></div><span class="sidebar-logo-text"><span class="brand-top">ALMACEN</span><img class="brand-logo" src="logo-adqa.png" alt="ADQA"></span>
+      <button class="sidebar-collapse-btn" id="sidebar-collapse-btn" title="Plegar/expandir el panel lateral">◀</button>
+    </div>
+    <div class="user-chip user-chip-top">
+      <div class="user-avatar" id="user-avatar">?</div>
+      <div class="user-name" id="user-name">—</div>
+    </div>
+    <div class="sidebar-sep"></div>
+    <div id="nav-container"></div>
+  </aside>
+
+  <div class="main">
+    <div id="readonly-banner" style="display:none;align-items:center;gap:8px;background:#3D2C00;color:#F0C64C;font-size:12.5px;font-weight:700;padding:6px 16px;">
+      👁️ Modo solo lectura activado — no se puede crear, editar ni borrar nada hasta que lo desactives.
+    </div>
+    <div class="topbar">
+      <div style="display:flex;align-items:center;">
+        <button class="menu-toggle" id="menu-toggle">☰</button>
+        <span class="topbar-title" id="topbar-title">Inicio</span>
+        <span class="topbar-sub" id="topbar-sub"></span>
+      </div>
+      <div style="display:flex;align-items:center;">
+        <span id="save-indicator" style="display:none;align-items:center;gap:6px;font-size:12.5px;color:var(--text-dim);margin-right:14px;font-weight:600;"></span>
+        <button class="global-search-btn" id="global-search-btn" title="Buscar en todo (Ctrl+K)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          <span>Buscar en todo</span>
+          <span class="global-search-kbd">Ctrl K</span>
+        </button>
+      </div>
+    </div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay" style="z-index:150;">
+  <div class="modal" id="modal-box"></div>
+</div>
+
+<div class="modal-overlay" id="modal-overlay-2" style="z-index:200;">
+  <div class="modal" id="modal-box-2"></div>
+</div>
+
+<!-- Menú "⋯" compartido por todas las filas de todas las tablas (Duplicar,
+     Localizar en 3D, Etiqueta QR, Copiar a otro inventario...) — uno solo
+     reutilizado en vez de uno por fila, para no llenar el DOM con cientos
+     de menús ocultos en tablas grandes. Se rellena y se posiciona al vuelo
+     justo antes de mostrarse. -->
+<div class="dropdown-menu" id="row-actions-menu" style="position:fixed;"></div>
+
+<!-- Flechas de scroll vertical, reutilizadas en CUALQUIER tabla de la app
+     (Inventario, Vehículos, Fibra...) — mismo estilo que las del Documento
+     original de Ciclo de Vida (arriba/abajo, juntas). Solo se muestran
+     cuando la página actual tiene una tabla. -->
+<button id="table-scroll-up" class="doc-scroll-arrow" style="right:20px;top:calc(50% - 46px);display:none;" title="Mantén pulsado para subir">
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" style="transform:rotate(-90deg);">
+    <defs><linearGradient id="cgradTableUp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38BDF8"/><stop offset="1" stop-color="#3B82F6"/></linearGradient></defs>
+    <path d="M2 4 L9 12 L2 20" stroke="url(#cgradTableUp)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M9 4 L16 12 L9 20" stroke="url(#cgradTableUp)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M16 4 L23 12 L16 20" stroke="url(#cgradTableUp)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</button>
+<button id="table-scroll-down" class="doc-scroll-arrow" style="right:20px;top:calc(50% + 6px);display:none;" title="Mantén pulsado para bajar">
+  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" style="transform:rotate(90deg);">
+    <defs><linearGradient id="cgradTableDown" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38BDF8"/><stop offset="1" stop-color="#3B82F6"/></linearGradient></defs>
+    <path d="M2 4 L9 12 L2 20" stroke="url(#cgradTableDown)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M9 4 L16 12 L9 20" stroke="url(#cgradTableDown)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M16 4 L23 12 L16 20" stroke="url(#cgradTableDown)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</button>
+
+<input type="file" id="import-file-input" accept="application/json,.json" style="display:none">
+
+<div class="toast" id="toast"></div>
+<div id="img-hover-preview"><img id="img-hover-preview-img" src="" alt=""></div>
+
+<!-- app.js se dividió en módulos más pequeños dentro de js/ (mismo orden que antes,
+     misma lógica: solo se separó el archivo, no se reescribió ningún módulo).
+     Se cargan como <script> normales (no type="module") para que compartan el
+     mismo ámbito global entre sí, igual que si fueran un único archivo. -->
+<script src="js/00-seed-auth.js"></script>
+<script src="js/01-busqueda-global.js"></script>
+<script src="js/02-gestion-usuarios.js"></script>
+<script src="js/03-storage.js"></script>
+<script src="js/04-modules-config.js"></script>
+<script src="js/05-navigation.js"></script>
+<script src="js/06-almacen3d.js"></script>
+<script src="js/07-dashboard.js"></script>
+<script src="js/08-tabla-fibra-optica.js"></script>
+<script src="js/09-tabla-pigtails.js"></script>
+<script src="js/10-tabla-cable-red.js"></script>
+<script src="js/11-recepcion.js"></script>
+<script src="js/12-form-modal.js"></script>
+<script src="js/13-papelera.js"></script>
+<script src="js/14-exportar.js"></script>
+<script src="js/15-lista-reposicion.js"></script>
+<script src="js/16-albaranes.js"></script>
+<script src="js/17-init.js"></script>
+<script src="js/18-comparar-wingest.js"></script>
+<script src="js/19-copias.js"></script>
+<script src="js/20-red.js"></script>
+
+</body>
+</html>
