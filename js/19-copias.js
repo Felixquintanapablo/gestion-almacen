@@ -198,6 +198,7 @@ async function restaurarCopiaDatos(datos, claves){
     try{
       const lista = datos[k];
       if(!Array.isArray(lista)) continue;
+      try{ delete _folderMtime[k]; }catch(e){}  // restaurar sustituye el módulo entero a propósito: no es un choque con otra persona
       const ok = await saveList(k, lista);
       if(ok === false) res.errores.push(k + ': no se pudo guardar' + (window._ultimoErrorGuardado ? ' (' + window._ultimoErrorGuardado + ')' : '')); else res.restaurados.push(k);
     }catch(e){ res.errores.push(k + ': ' + ((e && e.message) || e)); }

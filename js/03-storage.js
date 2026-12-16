@@ -366,7 +366,8 @@ async function _folderWriteJSON(key, list){
   if(!dir) throw new Error('Sin acceso a la carpeta compartida — vuelve a conectarla en "📁☁️".');
   // ¿Alguien ha modificado el archivo desde que lo leímos? Se pregunta ANTES
   // de empezar a escribir (y fuera del límite de tiempo del guardado).
-  if(_folderMtime[key] !== undefined){
+  // En el almacén interno del navegador (tablet) no hay "otra persona": no se pregunta.
+  if(_folderMtime[key] !== undefined && !(typeof almacenInternoActive === 'function' && almacenInternoActive())){
     let actualMtime = null;
     try{ actualMtime = (await (await dir.getFileHandle(key + '.json', { create:false })).getFile()).lastModified; }catch(e){ /* no existe: nada que comparar */ }
     if(actualMtime !== null && actualMtime !== _folderMtime[key]){
