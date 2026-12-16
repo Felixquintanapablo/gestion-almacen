@@ -115,3 +115,58 @@ async function _redDir(){
   }
   return _redRaiz;
 }
+
+
+/* ============================================================
+   ALMACÉN INTERNO DEL NAVEGADOR (tablet / móvil sin carpeta compartida)
+   localStorage solo admite unos 5 MB, y las fotos pesan decenas. Si el navegador
+   no puede elegir una carpeta (Chrome en Android, p. ej.) pero sí tiene su propio
+   sistema de archivos privado (OPFS), la app lo usa como si fuera la carpeta de
+   datos: mismos archivos (inventario.json, fotos_N.json…), sin límite práctico.
+   No se activa en el PC con carpeta, con servidor ni en modo red.
+   ============================================================ */
+function _opfsSoportado(){
+  try{
+    return !!(navigator.storage && navigator.storage.getDirectory && window.FileSystemFileHandle
+      && FileSystemFileHandle.prototype && ('createWritable' in FileSystemFileHandle.prototype));
+  }catch(e){ return false; }
+}
+function almacenInternoActive(){
+  try{
+    if(typeof redModeActive === 'function' && redModeActive()) return false;
+    const forzado = localStorage.getItem('suite_almacen_interno');
+    if(forzado === '0') return false;
+    if(localStorage.getItem('suite_storage_mode') === 'folder') return false;   // carpeta elegida por la persona
+    const cfg = (typeof getServerConfig === 'function') ? getServerConfig() : null;
+    if(cfg && cfg.url && cfg.token) return false;                                // servidor propio
+    if(!_opfsSoportado()) return false;
+    return forzado === '1' || typeof window.showDirectoryPicker !== 'function';  // auto: solo donde no se puede elegir carpeta
+  }catch(e){ return false; }
+}
+let _almacenInternoPromesa = null;
+function _almacenInternoDir(){
+  if(!_almacenInternoPromesa){
+    _almacenInternoPromesa = (async ()=>{
+      const raiz = await navigator.storage.getDirectory();
+      const dir = await raiz.getDirectoryHandle('datos', { create:true });
+      // Primera vez: lo que ya hubiera guardado en el navegador (localStorage) pasa a los archivos.
+      let hecho = false; try{ hecho = localStorage.getItem('suite_almacen_interno_migrado') === '1'; }catch(e){}
+      if(!hecho){
+        for(const k of Object.keys(MODULES || {})){
+          try{
+            const txt = localStorage.getItem('suite_' + k);
+            if(!txt || txt.trim() === '' || txt.trim() === '[]') continue;
+            const existe = await dir.getFileHandle(k + '.json', { create:false }).then(()=>true).catch(()=>false);
+            if(existe) continue;
+            const fh = await dir.getFileHandle(k + '.json', { create:true });
+            const w = await fh.createWritable(); await w.write(txt); await w.close();
+          }catch(e){ /* un módulo que no se pueda pasar se queda donde estaba */ }
+        }
+        try{ localStorage.setItem('suite_almacen_interno_migrado', '1'); }catch(e){}
+      }
+      try{ if(navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+      return dir;
+    })().catch(e=>{ _almacenInternoPromesa = null; throw e; });
+  }
+  return _almacenInternoPromesa;
+}

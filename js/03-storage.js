@@ -76,6 +76,7 @@ async function _idbDelete(key){
 }
 function folderModeActive(){
   if(typeof redModeActive === 'function' && redModeActive()) return true;
+  if(typeof almacenInternoActive === 'function' && almacenInternoActive()) return true;
   return localStorage.getItem('suite_storage_mode') === 'folder';
 }
 /* Recoge todo lo que ya hay guardado SOLO en este navegador (todos los
@@ -120,6 +121,7 @@ async function disconnectSharedFolder(){
 }
 async function _getSharedFolderHandle(){
   if(typeof redModeActive === 'function' && redModeActive()) return await _redDir();
+  if(typeof almacenInternoActive === 'function' && almacenInternoActive()) return await _almacenInternoDir();
   const handle = await _idbGet('sharedFolder');
   if(!handle){
     // Modo carpeta activo pero sin carpeta guardada (otra dirección/puerto o

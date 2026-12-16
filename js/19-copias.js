@@ -94,6 +94,7 @@ function iniciarCopiasAutomaticas(){
   window._copiasIniciadas = true;
   const ciclo = async ()=>{
     if(typeof redModeActive === 'function' && redModeActive()) return; // la copia diaria la hace el PC
+    if(typeof almacenInternoActive === 'function' && almacenInternoActive()) return; // tablet/móvil: la copia es el archivo que se descarga a mano
     if(!folderModeActive() || window._folderPermissionLost) return;
     const r = await hacerCopiaSeguridad(false);
     if(r.ok && !r.omitida){
@@ -262,7 +263,7 @@ function _fmtMB(b){ return (b/1048576).toFixed(1) + ' MB'; }
 function openCopiasModal(){
   const box = document.getElementById('modal-box-2');
   const info = _copiaInfo();
-  const carpetaOk = folderModeActive();
+  const carpetaOk = folderModeActive() && !(typeof almacenInternoActive === 'function' && almacenInternoActive());
   const ult = info.ultima ? new Date(info.ultima).toLocaleString('es-ES') : null;
   const vieja = info.ultima && (Date.now() - new Date(info.ultima).getTime()) > 2*86400000;
   box.innerHTML = `
@@ -284,7 +285,7 @@ function openCopiasModal(){
       <button class="btn btn-ghost" id="cp-externa" ${folderModeSupported()?'':'disabled'}>📂 Elegir carpeta externa de copias (otro disco o unidad)</button>
       <button class="btn btn-ghost" id="cp-descargar">⬇️ Descargar copia completa (un archivo)</button>
       <button class="btn btn-ghost" id="cp-restaurar">⏪ Restaurar desde un archivo de copia completa…</button>
-      <input type="file" id="cp-restaurar-file" accept=".json,application/json" style="display:none;">
+      <input type="file" id="cp-restaurar-file" style="display:none;">
     </div>
     <p style="color:var(--text-faint);font-size:12px;margin:14px 0 0;">
       Recomendado: elige una carpeta en <b>otro disco o en otro equipo</b>. Si la copia está en el mismo disco que los datos,
