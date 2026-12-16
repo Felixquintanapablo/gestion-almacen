@@ -9,7 +9,13 @@
 function redModeActive(){
   const h = location.hostname;
   if(location.protocol !== 'http:' && location.protocol !== 'https:') return false;
-  return !(h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '');
+  if(h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '') return false;
+  // Solo es "modo red" si se abre desde una dirección del PC dentro de la red local:
+  // IP privada (192.168.x.x, 10.x.x.x, 172.16-31.x.x), nombre de equipo sin puntos o .local/.lan.
+  // Cualquier otra web (p. ej. GitHub Pages) funciona como app independiente, con sus datos en el propio navegador.
+  if(/^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return true;
+  if(h.indexOf('.') === -1) return true;
+  return /\.(local|lan|home|internal)$/i.test(h);
 }
 function _redPin(){ try{ return localStorage.getItem('suite_red_pin') || ''; }catch(e){ return ''; } }
 function _redPedirPin(motivo){
